@@ -4,7 +4,7 @@ Intégration Home Assistant pour Xiaomi AX3600 sous OpenWrt. Le panneau **AX3600
 
 ## Installation
 
-1. Dans Marketplace, ajouter ce dépôt comme intégration personnalisée avec un compte qui peut lire le dépôt privé. Si Marketplace ne peut pas accéder au dépôt, extraire le dossier `custom_components/ha_routeur` de la version publiée dans `/config/custom_components/ha_routeur`.
+1. Dans Marketplace, ajouter le dépôt public `Turiko313/HA-routeur` comme intégration personnalisée. Si Marketplace ne peut pas accéder au dépôt, extraire le dossier `custom_components/ha_routeur` de la version publiée dans `/config/custom_components/ha_routeur`.
 2. Redémarrer Home Assistant, puis ajouter **HA Routeur · AX3600** dans Appareils et services. Home Assistant 2026.12 ou ultérieur est requis.
 3. Choisir la connexion directe SSH ou le flux MQTT existant. Une seule entrée est prise en charge.
 4. Dans les options, activer ou désactiver les notifications persistantes de nouveaux appareils. Le premier inventaire initialise la liste des MAC connues. Une MAC privée renouvelée peut produire une nouvelle alerte. Si une automatisation gère déjà ces alertes, désactiver leur envoi par le composant.
