@@ -1,0 +1,1 @@
+{"config":{"step":{"user":{"title":"AX3600","description":"Indiquez le sujet MQTT local contenant l’inventaire du routeur.","data":{"topic":"Sujet MQTT"}}},"error":{"topic":"Indiquez un sujet sans caractères génériques."},"abort":{"already_configured":"Routeur déjà configuré."}}}
