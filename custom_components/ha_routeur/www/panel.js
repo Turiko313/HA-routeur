@@ -1,4 +1,4 @@
-import './clients.js?v=2.1.0';
+import './clients.js?v=2.1.1';
 const labels={}
 function stations(raw){
  return String(raw||'').split(/\r?\n/).filter(s=>s.trim()).map(line=>{
@@ -370,7 +370,17 @@ class Ax3600Reseau extends HTMLElement{
   const last=h.states[sensor('dernier_nouvel_appareil')],a=last?.attributes||{}
   const signal=h.states[sensor('stations')]
   const active=state('automation.ax3600_nouvel_appareil_sur_le_reseau')==='on'&&present(signal?.state)&&present(last?.state)
-  this.alert.textContent=(active?'':'Surveillance indisponible. ')+(a.mac?[last.state,a.liaison,a.ip,a.mac,a.date].filter(Boolean).join(' · '):active?'Surveillance active · Aucun nouvel appareil détecté':'')
+  // Keep the original event details, but resolve the display name by MAC even offline.
+  const normalizeMac=value=>String(value||'').replace(/[:-]/g,'').toLowerCase()
+  const eventMac=normalizeMac(a.mac)
+  const sameDevice=d=>d?.connections?.some(([kind,value])=>kind==='mac'&&normalizeMac(value)===eventMac)
+  let eventName=last?.state
+  if(/^[0-9a-f]{12}$/.test(eventMac)){
+   const current=this.inventory.rows?.find(row=>sameDevice(original.devices?.[original.entities?.[row.id]?.device_id]))
+   const device=Object.values(original.devices||{}).find(sameDevice)
+   eventName=device?.name_by_user||current?.name||eventName
+  }
+  this.alert.textContent=(active?'':'Surveillance indisponible. ')+(a.mac?[eventName,a.liaison,a.ip,a.mac,a.date].filter(Boolean).join(' · '):active?'Surveillance active · Aucun nouvel appareil détecté':'')
   if(source?.attributes.alerts)this.alert.textContent=source.attributes.last_client||'Surveillance active'
   if(source&&!source.attributes.alerts&&!last)this.alert.textContent='Alertes désactivées'
   this.shadowRoot.querySelector('.alert').disabled=!last
