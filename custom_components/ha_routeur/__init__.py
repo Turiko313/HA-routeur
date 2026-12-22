@@ -22,7 +22,7 @@ async def async_setup_entry(hass, entry):
     await panel_custom.async_register_panel(
         hass, frontend_url_path=PATH, webcomponent_name="ha-routeur-panel",
         sidebar_title="AX3600", sidebar_icon="mdi:router-wireless",
-        module_url="/ha-routeur-assets/panel.js?v=2.1.1", require_admin=True,
+        module_url="/ha-routeur-assets/panel.js?v=2.1.2", require_admin=True,
         trust_external=True)
     entry.async_on_unload(entry.add_update_listener(reload_entry))
     return True

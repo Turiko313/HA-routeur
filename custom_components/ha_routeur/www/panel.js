@@ -1,4 +1,4 @@
-import './clients.js?v=2.1.1';
+import './clients.js?v=2.1.2';
 const labels={}
 function stations(raw){
  return String(raw||'').split(/\r?\n/).filter(s=>s.trim()).map(line=>{
@@ -39,7 +39,7 @@ ha-icon{--mdc-icon-size:20px;color:var(--blue)}
 .port b.status:before{content:"";width:7px;height:7px;background:currentColor;border-radius:50%}
 .port b.slow{color:var(--amber)}
 .traffic{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding-bottom:10px}
-.traffic[hidden]{display:none}
+.traffic[hidden],.alert[hidden]{display:none}
 .traffic button{min-width:0;border-radius:8px;padding:7px 4px;background:color-mix(in srgb,var(--muted) 8%,transparent);text-align:center;overflow-wrap:anywhere}
 .traffic button:hover{background:color-mix(in srgb,var(--blue) 14%,transparent)}
 .traffic small{display:block;font-size:11px;line-height:1.3}
@@ -374,16 +374,20 @@ class Ax3600Reseau extends HTMLElement{
   const normalizeMac=value=>String(value||'').replace(/[:-]/g,'').toLowerCase()
   const eventMac=normalizeMac(a.mac)
   const sameDevice=d=>d?.connections?.some(([kind,value])=>kind==='mac'&&normalizeMac(value)===eventMac)
-  let eventName=last?.state
+  let eventName=last?.state,handled=false
   if(/^[0-9a-f]{12}$/.test(eventMac)){
    const current=this.inventory.rows?.find(row=>sameDevice(original.devices?.[original.entities?.[row.id]?.device_id]))
-   const device=Object.values(original.devices||{}).find(sameDevice)
+   const device=Object.values(original.devices||{}).find(d=>sameDevice(d)&&d.name_by_user?.trim()&&!d.disabled_by)
+   // A DHCP hostname or a reused IP alone must never dismiss an alert.
+   handled=!!device&&Object.values(original.entities||{}).some(e=>e.device_id===device.id&&!e.disabled_by)
    eventName=device?.name_by_user||current?.name||eventName
   }
   this.alert.textContent=(active?'':'Surveillance indisponible. ')+(a.mac?[eventName,a.liaison,a.ip,a.mac,a.date].filter(Boolean).join(' · '):active?'Surveillance active · Aucun nouvel appareil détecté':'')
   if(source?.attributes.alerts)this.alert.textContent=source.attributes.last_client||'Surveillance active'
   if(source&&!source.attributes.alerts&&!last)this.alert.textContent='Alertes désactivées'
-  this.shadowRoot.querySelector('.alert').disabled=!last
+  const banner=this.shadowRoot.querySelector('.alert')
+  banner.disabled=!last
+  banner.hidden=active&&handled&&!source?.attributes.alerts
   for(const b of this.bands){
    const v=state(sensor('wifi'+b.k))
    const raw=present(signal?.state)?signal.attributes['b'+b.k]:null
