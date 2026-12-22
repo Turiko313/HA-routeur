@@ -1,4 +1,4 @@
-import './clients.js?v=2.0.0';
+import './clients.js?v=2.1.0';
 const labels={}
 function stations(raw){
  return String(raw||'').split(/\r?\n/).filter(s=>s.trim()).map(line=>{
@@ -245,7 +245,9 @@ class Ax3600Reseau extends HTMLElement{
   this.detail.replaceChildren()
   const info=el(this.detail,'section','box info'),title=el(info,'h2','title')
   icon(title,'chip');title.append('Système')
-  const field=(k,v)=>{const row=el(info,'div','line');el(row,'span','',k);el(row,'b','',v||'—')}
+  const field=(k,v)=>{
+   const key={'Révision':'revision','Noyau Linux':'noyau','Espace libre':'libre_ko','Connexions':'utilisation','Charge · 1 / 5 / 15 min':'charge_1','Canaux Wi-Fi':'canal_24'}[k]
+   const row=button(info,'line',sensor(key));el(row,'span','',k);el(row,'b','',v||'—')}
   field('Révision',a.revision)
   field('Noyau Linux',a.noyau)
   field('Espace libre',a.total_ko?Math.round(a.libre_ko/1024)+' / '+Math.round(a.total_ko/1024)+' Mio':'—')
@@ -254,6 +256,7 @@ class Ax3600Reseau extends HTMLElement{
   const channels=a.canaux?.trim().split(/\s+/)
   field('Canaux Wi-Fi',channels?.length===4?channels[0]+' ('+channels[1]+' MHz) · '+channels[2]+' ('+channels[3]+' MHz)':'—')
   const box=el(this.detail,'section','box nat'),top=el(box,'div','nathead'),heading=el(top,'h2')
+  const details=button(top,'sub',sensor('nat'));details.textContent='Voir le capteur'
   icon(heading,'swap-horizontal');heading.append('Redirections NAT')
   const nat=a.nat
   if(!Array.isArray(nat)){el(box,'p','sub','Données du routeur indisponibles');return}
@@ -290,13 +293,19 @@ class Ax3600Reseau extends HTMLElement{
     const flag=['internet','wan','dns','lan1','lan2','lan3'].includes(k)
     const id=flag?binary(k):sensor(k==='systeme'?'systeme_nat':k)
     if(states[id] && present(states[id].state))continue
-    const attrs=k==='systeme'?v:k==='stations'?snap.wifi||{}:{}
+    const attrs=k==='systeme'?{...v}:k==='stations'?{...snap.wifi}:{}
     if(k.endsWith('_speed'))attrs.appareils=(snap[k.split('_')[0]+'_clients']||'').split('\n').filter(Boolean)
     if(k.endsWith('_ping'))attrs.cible=snap[k.split('_')[0]+'_target']
     attrs.unit_of_measurement=({cpu:'%',ram:'%',temp:'°C',rx:'Mbit/s',tx:'Mbit/s',uptime:'h',latency:'ms'})[k]||''
     states[id]={state:v==null?'unknown':flag?v?'on':'off':String(k==='systeme'?v.version:v),attributes:attrs,last_updated:source.last_updated}
     this.links[id]=source.entity_id
    }
+  }
+  for(const metric of metrics){
+   const key=metric.attributes.routeur_metric
+   const id=key==='version'?sensor('systeme_nat'):metric.entity_id.startsWith('binary_sensor.')?binary(key):sensor(key)
+   this.links[id]=metric.entity_id
+   if(key!=='version' && present(metric.state))states[id]=metric
   }
   const original=h
   if(!Object.keys(h.states).some(k=>k.startsWith('binary_sensor.esp_now_gateway_s3_wifi_'))){

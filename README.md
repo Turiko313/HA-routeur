@@ -1,4 +1,4 @@
-# HA Routeur 2.0
+# HA Routeur 2.1
 
 Intégration Home Assistant pour Xiaomi AX3600 sous OpenWrt. Le panneau **AX3600** se crée automatiquement dans la barre latérale des administrateurs à l’adresse `/ha-routeur`. Les fichiers de la carte se trouvent dans le composant. Aucune copie manuelle dans www n’est nécessaire.
 
@@ -28,3 +28,9 @@ Le panneau présente la version, les ressources, les liaisons, les débits, six 
 ## Vérification
 
 Exécuter `python -B -m unittest discover -s tests`, puis contrôler la syntaxe des modules JavaScript avec Node. Vérifier les relevés sur le routeur et conserver une sauvegarde avant migration.
+
+## Capteurs de la version 2.1
+
+La fiche routeur expose les mesures système, les canaux, les liens Ethernet, les débits, les latences, le nombre de clients et les redirections NAT. Les détails et les compteurs par règle sont des attributs de la mesure des redirections chargées. Le signal Wi-Fi est associé au client par son nom ou son IP sur la même bande. En cas de doublon ou de mesure absente, la valeur est indisponible.
+
+Pour les interfaces statiques sans bail, le fichier facultatif `/config/ha_routeur_clients.json` associe une MAC en minuscules à un objet comportant `name` et `ip`. L'adresse déclarée sert uniquement en l'absence de mesure pour cette MAC. Aucune réservation DHCP n’est créée. Ne jamais inclure ce fichier local dans le dépôt. Recharger l’intégration après une modification.

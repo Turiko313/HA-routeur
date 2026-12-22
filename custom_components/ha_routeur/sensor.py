@@ -11,6 +11,21 @@ from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import async_call_later
 from . import DOMAIN
 from .inventory import decode
+from .metrics import METRICS, LINKS, unpack, signal_map
+from pathlib import Path
+from ipaddress import IPv4Address
+
+
+def _aliases(path):
+    try:
+        values = json.loads(Path(path).read_text(encoding="utf-8"))
+        return {key.lower(): (str(item["name"])[:63],str(IPv4Address(item["ip"])))
+                for key,item in values.items()}
+    except FileNotFoundError:
+        return {}
+    except (ValueError,TypeError,KeyError,OSError,AttributeError):
+        logging.getLogger(__name__).warning("Alias réseau non valides")
+        return {}
 
 
 class Reading(SensorEntity):
@@ -75,11 +90,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
             if kind != dr.CONNECTION_NETWORK_MAC or not match(mac):
                 continue
             for addr in er.async_entries_for_device(entities,old.id,include_disabled_entities=True):
-                if addr.platform==DOMAIN and addr.unique_id==entry.entry_id+"_"+mac:
+                if addr.platform==DOMAIN and addr.unique_id in (entry.entry_id+"_"+mac,entry.entry_id+"_signal_"+mac):
                     entities.async_update_entity(addr.entity_id,device_id=parent.id)
 
     async_add_entities([count])
     known = {}
+    radios = {}
     cancel = None
     direct = "topic" not in entry.data
     alerts = entry.options.get("alerts", direct or not entities.async_get("automation.ax3600_nouvel_appareil_sur_le_reseau"))
@@ -87,21 +103,27 @@ async def async_setup_entry(hass, entry, async_add_entities):
     history = await store.async_load() or {}
     seen = set(history.get("known", []))
     last = history.get("last")
+    aliases = await hass.async_add_executor_job(_aliases, hass.config.path("ha_routeur_clients.json"))
     meters = {}
-    for key in ("rx","tx"):
+    for key,(label,unit) in METRICS.items():
         meter = Reading()
-        meter._attr_name = "Réception réseau" if key=="rx" else "Envoi réseau"
+        meter._attr_name = label
         meter._attr_unique_id = entry.entry_id + "_" + key
         meter._attr_device_info = dr.DeviceInfo(identifiers={(DOMAIN,entry.entry_id)})
-        meter._attr_native_unit_of_measurement = "Mbit/s"
-        meter._attr_state_class = "measurement"
+        if unit is not None:
+            meter._attr_native_unit_of_measurement = unit or None
+            meter._attr_state_class = "measurement"
+        meter._attr_icon = "mdi:router-network"
         meters[key] = meter
     async_add_entities(list(meters.values()))
 
     @callback
     def stale(_):
         count.update_value()
-        for sensor in [*known.values(), *meters.values()]:
+        entry.runtime_data["values"] = {}
+        for link in entry.runtime_data.get("links",{}).values():
+            link.push(None)
+        for sensor in [*known.values(), *meters.values(), *radios.values()]:
             sensor.update_value()
 
     @callback
@@ -127,9 +149,12 @@ async def async_setup_entry(hass, entry, async_add_entities):
         if new:
             seen.update(new)
             store.async_delay_save(lambda: {"known":sorted(seen), "last":last}, 5)
-        for key,meter in meters.items():
-            value = data.get(key)
-            meter.update_value(value, {"routeur_metric":key}, isinstance(value,(int,float)))
+        for key,value,extra in unpack(data):
+            meters[key].update_value(value, {"routeur_metric":key, **extra}, value is not None)
+        entry.runtime_data["values"] = {key:data.get(key) for key in LINKS}
+        for key,link_sensor in entry.runtime_data.get("links",{}).items():
+            link_sensor.push(data.get(key))
+        signals = signal_map(data)
         snapshot = {k:v for k,v in data.items() if k in (
             "cpu","ram","temp","uptime","rx","tx","sessions","leases","latency","systeme",
             "wifi","wifi24","wifi5","stations","dns","internet","wan","wan_speed")
@@ -138,14 +163,40 @@ async def async_setup_entry(hass, entry, async_add_entities):
                                       "alerts":alerts,"last_client":last}, True)
         added = []
         for mac,(name, ip, link) in rows.items():
+            signal = signals.get((link,name.casefold()), signals.get((link,ip)))
+            fixed = False
+            if mac in aliases:
+                name,static = aliases[mac]
+                if not ip:
+                    ip = static
+                    fixed = True
             existing = match(mac)
             if mac not in known:
                 known[mac] = Address(entry,mac,name,existing,parent.id)
                 added.append(known[mac])
+            if link.startswith("wifi") and mac not in radios:
+                radio = Reading()
+                radio._attr_unique_id = entry.entry_id + "_signal_" + mac
+                radio._attr_name = (name+" · " if existing else "")+"Signal Wi-Fi"
+                radio._attr_device_info = known[mac].device_info
+                radio._attr_native_unit_of_measurement = "dBm"
+                radio._attr_state_class = "measurement"
+                radio._attr_icon = "mdi:wifi"
+                radios[mac] = radio
+                added.append(radio)
+            if mac in radios:
+                radios[mac].update_value(signal, {"client":name,"liaison":link,
+                    "linked_device":existing}, signal is not None)
             known[mac].update_value(ip, {"routeur_role":"client","client":name,
-                "liaison":link,"linked_device":existing}, True)
+                "liaison":link,"linked_device":existing,
+                "adresse_statique_locale":fixed,"signal_dbm":signal,
+                "qualite": ("Excellent" if signal>=-50 else "Très bon" if signal>=-60 else
+                            "Bon" if signal>=-67 else "Moyen" if signal>=-75 else "Faible")
+                            if signal is not None else None}, True)
         for mac in known.keys() - rows.keys():
             known[mac].update_value()
+            if mac in radios:
+                radios[mac].update_value()
         if added:
             async_add_entities(added)
 
