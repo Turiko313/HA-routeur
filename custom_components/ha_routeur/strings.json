@@ -1,1 +1,45 @@
-{"config":{"step":{"user":{"title":"AX3600","description":"Indiquez le sujet MQTT local contenant l’inventaire du routeur.","data":{"topic":"Sujet MQTT"}}},"error":{"topic":"Indiquez un sujet sans caractères génériques."},"abort":{"already_configured":"Routeur déjà configuré."}}}
+{
+  "config": {
+    "step": {
+      "user": {
+        "menu_options": {
+          "ssh": "Connexion SSH directe",
+          "mqtt": "Collecteur MQTT existant"
+        }
+      },
+      "ssh": {
+        "description": "Vérifiez l’empreinte SHA256 de la clé SSH du routeur depuis une source de confiance.",
+        "data": {
+          "host": "Adresse locale",
+          "password": "Mot de passe SSH",
+          "port": "Port",
+          "username": "Compte",
+          "fingerprint": "Empreinte SHA256"
+        }
+      },
+      "mqtt": {
+        "data": {
+          "topic": "Sujet MQTT"
+        }
+      }
+    },
+    "error": {
+      "mqtt_missing": "Configurez MQTT au préalable.",
+      "topic": "Sujet invalide.",
+      "cannot_connect": "Connexion ou collecte impossible.",
+      "fingerprint": "Empreinte différente."
+    },
+    "abort": {
+      "already_configured": "Routeur déjà configuré."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "alerts": "Notifier les nouveaux appareils dans Home Assistant"
+        }
+      }
+    }
+  }
+}

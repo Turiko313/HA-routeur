@@ -1,45 +1,30 @@
-# HA Routeur · AX3600
+# HA Routeur 2.0
 
-Intégration locale Home Assistant pour les clients IPv4 observés par un Xiaomi AX3600 sous OpenWrt. Le routeur publie un instantané via un relais MQTT existant. Home Assistant crée un compteur et un capteur d’adresse IP pour chaque MAC détectée. La carte facultative permet de filtrer par nom, IP ou liaison et d’ouvrir la fiche d’un appareil.
+Intégration Home Assistant pour Xiaomi AX3600 sous OpenWrt. Le panneau **AX3600** se crée automatiquement dans la barre latérale des administrateurs à l’adresse `/ha-routeur`. Les fichiers de la carte se trouvent dans le composant. Aucune copie manuelle dans www n’est nécessaire.
 
 ## Installation
 
-1. Installer l’intégration MQTT dans Home Assistant et réserver un sujet privé au collecteur. Restreindre sa publication au collecteur et sa lecture aux services autorisés.
-2. Copier `custom_components/ha_routeur` sous `/config/custom_components/`, puis redémarrer Home Assistant. Dans Paramètres → Appareils et services, ajouter **HA Routeur · AX3600**. Renseigner le sujet MQTT complet sans caractère générique.
-3. Sur OpenWrt, copier `openwrt/inventory.sh` dans le répertoire du collecteur. Il nécessite jshn, uci, iw, ip, brctl et awk. Vérifier les noms du pont et des deux interfaces radio. Le script suppose br-lan, phy2-ap0 en 2,4 GHz et phy1-ap0 en 5 GHz.
-4. Appeler `router_inventory` avant la sérialisation du JSON existant. Publier sans rétention environ toutes les 30 secondes. Le transport et ses secrets restent propres à chaque installation.
+1. Dans Marketplace, ajouter ce dépôt comme intégration personnalisée avec un compte qui peut lire le dépôt privé. Si Marketplace ne peut pas accéder au dépôt, extraire le dossier `custom_components/ha_routeur` de la version publiée dans `/config/custom_components/ha_routeur`.
+2. Redémarrer Home Assistant, puis ajouter **HA Routeur · AX3600** dans Appareils et services. Home Assistant 2026.12 ou ultérieur est requis.
+3. Choisir la connexion directe SSH ou le flux MQTT existant. Une seule entrée est prise en charge.
+4. Dans les options, activer ou désactiver les notifications persistantes de nouveaux appareils. Le premier inventaire initialise la liste des MAC connues. Une MAC privée renouvelée peut produire une nouvelle alerte. Si une automatisation gère déjà ces alertes, désactiver leur envoi par le composant.
 
-Exemple de production du message à transmettre au relais local depuis le répertoire du script :
+## Connexion directe
 
-```sh
-. /usr/share/libubox/jshn.sh
-. ./inventory.sh
-json_init
-json_add_string source ax3600
-router_inventory
-json_dump
-json_cleanup
-```
+Saisir l’adresse du routeur, son port SSH, le compte, son mot de passe et l’empreinte SHA256 de la clé hôte, préalablement vérifiée depuis une console de confiance. La clé est vérifiée avant authentification. Aucun service supplémentaire à installer sur le routeur. Le mot de passe est conservé dans la configuration locale de Home Assistant. Protéger les sauvegardes. Employer un compte disposant des seules permissions de lecture nécessaires. Les routeurs configurés exclusivement pour une connexion par clé peuvent utiliser le mode MQTT.
 
-Le message inclut un tableau `inventory` dont chaque ligne contient `mac`, `name`, `ip` et `link` (lan1, lan2, lan3, wifi24 ou wifi5). Un tiret indique une valeur absente. Ne pas publier ces données dans un ticket d’assistance. Le flux peut contenir des informations privées.
+Le script `probe.sh` est envoyé sur l’entrée standard de sh, sans écriture sur le routeur. Il lit le pont br-lan, les interfaces wan et lan1 à lan3, les deux radios phy2-ap0 et phy1-ap0, les voisins, les baux et les redirections WAN IPv4 de fw4. Il utilise notamment jshn, uci, iw, ip, brctl et nft. Le modèle visé est l’AX3600 sous OpenWrt 25.12 avec cette topologie. Les métriques non prises en charge sur d’autres matériels peuvent manquer. Le test de latence vise la passerelle WAN et le contrôle DNS résout openwrt.org. Les débits sont échantillonnés sur deux secondes toutes les 30 secondes.
 
-## Tableau de bord
+## Migration MQTT
 
-Copier `www/ha-routeur.js` dans `/config/www/` et ajouter la ressource JavaScript module `/local/ha-routeur.js?v=1`. Ajouter la carte manuelle :
+Les entrées 1.x conservent le sujet, les identifiants des capteurs et les anciennes ressources. Conserver le collecteur et ses automatisations. Les installations MQTT doivent fournir le JSON de `probe.sh` ou un message compatible, sans rétention. Un message minimal contient `source` égal à `ax3600` et un tableau `inventory` dont chaque ligne contient `mac`, `name`, `ip` et `link` (lan1, lan2, lan3, wifi24 ou wifi5). Les graphiques et la vue système nécessitent les métriques correspondantes. Restreindre les droits du sujet aux services concernés. Le script `openwrt/inventory.sh` peut enrichir un collecteur existant avec la fonction router_inventory, à appeler avant json_dump.
 
-```yaml
-type: custom:ha-routeur-clients
-```
+Les liaisons par adresse MAC unique réutilisent la fiche existante pour la navigation. Comme Home Assistant sépare les appareils par intégration, les capteurs IP correspondants sont regroupés sous le routeur. Les clients sans correspondance unique gardent une fiche réseau. Les anciennes fiches sans entité peuvent être retirées depuis leur menu après vérification de leurs références. Les fiches personnalisées et les entités des autres intégrations ne sont pas supprimées automatiquement.
 
-L’appui sur le nom affiche l’entité réseau. Pour les administrateurs, la flèche ouvre la fiche existante si une seule autre fiche partage la MAC. Sinon elle ouvre la fiche réseau. Home Assistant peut conserver des fiches distinctes par intégration. La carte ne fusionne aucune entité.
+## Vue et limites
 
-## Limites
+Le panneau présente la version, les ressources, les liaisons, les débits, six heures d’historique si Recorder est actif, les compteurs NAT disponibles, les clients Wi-Fi et leur signal. Le filtre recherche par IP ou nom. L’appui sur le nom ouvre le capteur et la flèche ouvre la fiche. Une réservation ou un bail ne prouve pas qu’un appareil répond. Un appareil silencieux peut sortir du pont. Les adresses inconnues sont indiquées et le relevé expire après 120 secondes sans données. La liste est limitée à 512 clients par message. Les entités contiennent des informations privées, même si le panneau exige un compte administrateur.
 
-- La table du pont et les associations Wi-Fi indiquent une observation récente. Elles ne prouvent ni la présence d’une personne, ni l’état d’alimentation d’un PC. Un équipement silencieux peut sortir de la table. Une MAC privée renouvelée crée une nouvelle identité.
-- Une adresse provient d’une réservation DHCP, d’un bail ou de la table des voisins. Elle n’est pas nécessairement joignable. Les IP inconnues sont signalées. Les clients derrière un répéteur qui masque les MAC ne sont pas distingués.
-- Les capteurs deviennent indisponibles après 120 secondes sans instantané valide. Les clients disparus restent dans le registre. Aucun appareil n’est supprimé. Une seule instance, jusqu’à 512 lignes par relevé.
-- Le dépôt contient l’intégration, la carte générique et le module d’inventaire. Les automatismes électriques, le tableau complet d’une maison et les autres métriques du routeur restent propres à chaque installation.
+## Vérification
 
-## Tests
-
-`python -B tests/test_inventory.py` vérifie le décodage sans Home Assistant. `node --check www/ha-routeur.js` vérifie la syntaxe de la carte. Vérifier également l’évolution du compteur et la réception MQTT après installation.
+Exécuter `python -B -m unittest discover -s tests`, puis contrôler la syntaxe des modules JavaScript avec Node. Vérifier les relevés sur le routeur et conserver une sauvegarde avant migration.

@@ -1,10 +1,22 @@
 {
   "domain": "ha_routeur",
-  "name": "HA Routeur · AX3600",
-  "codeowners": ["@Turiko313"],
+  "name": "HA Routeur \u00b7 AX3600",
+  "codeowners": [
+    "@Turiko313"
+  ],
   "config_flow": true,
-  "dependencies": ["mqtt"],
+  "dependencies": [
+    "frontend",
+    "http",
+    "panel_custom"
+  ],
   "documentation": "https://github.com/Turiko313/HA-routeur",
-  "iot_class": "local_push",
-  "version": "1.0.0"
+  "iot_class": "local_polling",
+  "version": "2.0.0",
+  "after_dependencies": [
+    "mqtt"
+  ],
+  "requirements": [
+    "asyncssh==2.24.1"
+  ]
 }

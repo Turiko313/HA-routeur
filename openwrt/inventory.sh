@@ -22,7 +22,7 @@ router_clients() {
  $1=="P" {ports[$2]=$3;next}
  {m=tolower($2);if(length(m)!=17 || m !~ /^[0-9a-f][02468ace](:[0-9a-f][0-9a-f])+$/)next}
  $1=="R" || $1=="D" || $1=="N" {
-  if($3~/^[0-9.]+$/)addr[m]=$3
+  if($3~/^[0-9.]+$/ && ($1=="D" || !addr[m]))addr[m]=$3
   if(!name[m] && $4~/^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/)name[m]=substr($4,1,63)
  }
  $1=="B" && ports[$3] {link[m]=ports[$3]}

@@ -39,8 +39,8 @@ class RouterClients extends HTMLElement {
       const dev=devices[h.entities[s.entity_id].device_id];
       const mac=dev?.connections?.find(c=>c[0]==='mac')?.[1];
       const others=mac?Object.values(devices).filter(d=>d.id!==dev.id&&d.connections?.some(c=>c[0]==='mac'&&c[1]===mac)):[];
-      const match=others.length===1?others[0]:null;
-      return {id:s.entity_id,name:match?.name_by_user||dev?.name_by_user||s.attributes.client,
+      const match=devices[s.attributes.linked_device]||(others.length===1?others[0]:null);
+      return {id:s.entity_id,name:match?.name_by_user||s.attributes.client,
         ip:s.state==='unknown'?'IP inconnue':s.state, link:s.attributes.liaison,
         device:match?.id||dev?.id,matched:!!match};
     }).sort((a,b)=>a.name.localeCompare(b.name,'fr',{numeric:true}));
