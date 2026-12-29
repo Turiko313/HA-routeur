@@ -1,4 +1,4 @@
-import './clients.js?v=2.1.3';
+import './clients.js?v=2.2.0';
 const labels={}
 function stations(raw){
  return String(raw||'').split(/\r?\n/).filter(s=>s.trim()).map(line=>{
@@ -52,7 +52,7 @@ ha-icon{--mdc-icon-size:20px;color:var(--blue)}
 .band{padding:0;overflow:hidden}.band .title{padding:16px 18px 11px;width:100%}
 .band h2{display:flex;gap:9px;align-items:center}
 .band:last-child ha-icon{color:var(--green)}
-.row{display:grid;grid-template-columns:minmax(0,1fr) 116px 81px;align-items:center;gap:12px;padding:11px 18px;min-height:45px;border-top:1px solid var(--edge)}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 100px 100px 105px 74px;align-items:center;gap:10px;padding:11px 14px;min-height:45px;border-top:1px solid var(--edge)}
 .row .name{overflow-wrap:anywhere}.row .db{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:550}
 .legend{color:var(--muted);font-size:12px;min-height:0;background:color-mix(in srgb,currentColor 5%,transparent);padding-block:7px}
 .legend span:last-child{text-align:right}
@@ -67,10 +67,10 @@ ha-icon{--mdc-icon-size:20px;color:var(--blue)}
 .bars i{width:4px;background:currentColor;border-radius:1px}
 .bars i.off{background:color-mix(in srgb,var(--muted) 24%,transparent)}
 .empty{padding:18px;color:var(--muted)}.graph{min-width:0}.graph>*{display:block}
-@container(max-width:1100px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.graph{grid-column:1/-1}.row{grid-template-columns:minmax(0,1fr) 98px 75px;gap:8px;padding-inline:12px}}
+@container(max-width:1100px){.summary{grid-template-columns:repeat(2,minmax(0,1fr))}.graph{grid-column:1/-1}}
 @container(max-width:840px){.bands{grid-template-columns:minmax(0,1fr)}main{padding:12px}.metrics,.summary,.bands,main{gap:10px}}
 @container(max-width:640px){.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.summary{grid-template-columns:minmax(0,1fr)}.metric{padding:12px}.value b{font-size:21px}.line{min-height:40px}.row{font-size:13px}.legend{font-size:11px}.alert .arrow{display:none}.band .title{padding-inline:12px}}
-@container(max-width:460px){.row{grid-template-columns:minmax(0,1fr) 58px 69px;gap:6px}.quality{flex-direction:column;gap:2px;font-size:11px}.value{flex-wrap:wrap}.value small{font-size:11px}.metric .sub{font-size:12px}main{padding:8px}h1{font-size:20px}}
+@container(max-width:460px){.value{flex-wrap:wrap}.value small{font-size:11px}.metric .sub{font-size:12px}main{padding:8px}h1{font-size:20px}}
 
 .identity,.nathead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .version{font-size:13px;font-weight:600;color:var(--blue);background:color-mix(in srgb,var(--blue) 10%,transparent);padding:5px 10px;border-radius:20px}
@@ -96,6 +96,31 @@ ha-icon{--mdc-icon-size:20px;color:var(--blue)}
 .natgrid>:nth-child(3):before{content:'→ ';color:var(--muted)}
 .natgrid>:nth-child(4):after{content:' paq.'}
 .identity{gap:7px}.version{font-size:12px}
+}
+.band{container:radio / inline-size;min-width:0}
+.row .name small{display:block;font-size:11px;font-variant-numeric:tabular-nums;margin-top:2px}
+.rate{display:flex;justify-content:center;align-items:center;gap:4px;white-space:nowrap;font-size:12px;font-variant-numeric:tabular-nums}
+.rate b{font-size:15px;line-height:1}.rx b{color:var(--blue)}.tx b{color:var(--green)}
+.legend .rate{font-weight:500}
+@container radio (max-width:600px){
+ .row{grid-template-columns:minmax(0,1fr) 99px 98px 70px;gap:3px 9px;padding:9px 12px}
+ .row .name,.row .quality,.row .db,.legend .device,.legend .grade,.legend .signal{grid-row:1/3}
+ .row .rx,.row .tx{grid-column:2}.row .rx{grid-row:1}.row .tx{grid-row:2}
+ .row .quality,.legend .grade{grid-column:3}.row .db,.legend .signal{grid-column:4}
+ .row .tx,.row .rx{justify-content:flex-start}
+ .legend{padding-block:5px}
+}
+@container radio (max-width:455px){
+ .row{grid-template-columns:minmax(0,1fr) 89px 53px 61px;gap:3px 5px;padding-inline:7px;font-size:12px}
+ .row .quality{flex-direction:column;gap:2px;font-size:10px}
+ .rate,.legend,.row .name small{font-size:10.5px}
+ .rate{gap:2px}
+}
+@container radio (max-width:335px){
+ .row{grid-template-columns:minmax(0,1fr) 53px 61px}
+ .row .rx,.row .tx{grid-row:3;grid-column:1/4;justify-self:start}
+ .row .tx{justify-self:end}
+ .row .quality,.legend .grade{grid-column:2}.row .db,.legend .signal{grid-column:3}
 }
 `
 const sensor=k=>'sensor.ax3600_'+k
@@ -132,14 +157,52 @@ function relayStations(states,direct){
  rows.sort((a,b)=>(a.db??1)-(b.db??1)||a.name.localeCompare(b.name,'fr'))
  return {rows,available}
 }
+// Rates come from the same unrecorded snapshot as the station inventory.
+// Never guess between two clients advertising the same hostname.
+function attachRates(rows, band, raw){
+ const byId=new Map()
+ for(const line of String(raw||'').split('\n')){
+  const [link,ip,name,rx,tx]=line.trim().split(/\s+/)
+  if(link!=='wifi'+band||!tx)continue
+  const rate={ip:ip==='-'?'':ip,rx,tx}
+  for(const key of new Set([ip,name.toLowerCase()])){
+   if(key!=='-')byId.set(key,byId.has(key)?null:rate)
+  }
+ }
+ const seen=new Set(),duplicates=new Set()
+ for(const {id} of rows){
+  if(seen.has(id))duplicates.add(id)
+  seen.add(id)
+ }
+ for(const row of rows)if(!duplicates.has(row.id))row.rate=byId.get(row.id)
+}
+function rateText(bits){
+ if(!/^\d+$/.test(bits)||!Number.isSafeInteger(+bits))return '—'
+ const value=Number(bits)
+ const unit=value>=999500000?3:value>=999500?2:value>=1000?1:0
+ const n=value/1000**unit
+ return n.toLocaleString('fr-FR',{maximumFractionDigits:n>=100?0:n>=10?1:2})+' '+['bit/s','kbit/s','Mbit/s','Gbit/s'][unit]
+}
+function rateCells(row,rate,relay){
+ for(const [key,title,arrow] of [['rx','Réception','↓'],['tx','Émission','↑']]){
+  const cell=el(row,'span','rate '+key)
+  const value=rateText(rate?.[key])
+  el(cell,'b','',arrow).setAttribute('aria-hidden','true')
+  el(cell,'span','',value)
+  cell.title=relay?'Le relais S3 ne fournit pas de débit individuel':title+' de l’appareil · '+(value==='—'?'mesure indisponible':value)
+  cell.setAttribute('aria-label',cell.title)
+ }
+}
 function bandRows(host,rows,empty){
  host.replaceChildren()
  if(!rows.length){el(host,'p','empty',empty);return}
- for(const {name,db,via} of rows){
+ for(const {name,db,via,rate} of rows){
   const row=via?button(host,'row relay',via):el(host,'div','row')
   const score=db===null?0:db>=-50?5:db>=-60?4:db>=-67?3:db>=-75?2:1
   const text=['Inconnu','Faible','Moyen','Bon','Très bon','Excellent'][score]
-  el(row,'span','name',name)
+  const device=el(row,'span','name',name)
+  if(rate?.ip&&rate.ip!==name)el(device,'small','',rate.ip)
+  rateCells(row,rate,via)
   const q=el(row,'div','quality')
   q.style.setProperty('--q','var(--'+['muted','red','amber','blue','green','green'][score]+')')
   const bars=el(q,'span','bars');bars.setAttribute('aria-hidden','true')
@@ -216,7 +279,15 @@ class Ax3600Reseau extends HTMLElement{
    const t=button(box,'title',sensor('wifi'+k)),h=el(t,'h2')
    icon(h,'wifi');h.append(k==='24'?'2,4 GHz':'5 GHz')
    const count=el(t,'small'),legend=el(box,'div','row legend')
-   for(const title of ['Appareil','Qualité','Signal ↑'])el(legend,'span','',title)
+   el(legend,'span','device','Appareil')
+   for(const [key,title,arrow] of [['rx','Réception','↓'],['tx','Émission','↑']]){
+    const cell=el(legend,'span','rate '+key)
+    el(cell,'b','',arrow)
+    cell.append(title)
+    cell.title='Débit Wi-Fi moyen de l’appareil, réseau local inclus'
+   }
+   el(legend,'span','grade','Qualité')
+   el(legend,'span','signal','Signal ↑')
    const group=(parent,name)=>{
     const heading=el(parent,'div','group-title')
     el(heading,'span','',name)
@@ -389,10 +460,12 @@ class Ax3600Reseau extends HTMLElement{
   banner.disabled=!last
   banner.hidden=active&&handled&&!source?.attributes.alerts
   for(const b of this.bands){
-   const v=state(sensor('wifi'+b.k))
+   const v=state(sensor('wifi'+b.k))?.replace(/\.0+$/,'')
    const raw=present(signal?.state)?signal.attributes['b'+b.k]:null
-   if(raw!==b.raw){
-    b.raw=raw;b.direct=stations(raw)
+   const rates=present(source?.state)?snap.wifi?.rates:null
+   if(raw!==b.raw||rates!==b.rates){
+    b.raw=raw;b.rates=rates;b.direct=stations(raw)
+    attachRates(b.direct,b.k,rates)
     bandRows(b.host,b.direct,raw==null?'Mesures indisponibles':'Aucun appareil connecté')
    }
    const plural=n=>n+' appareil'+(+n>1?'s':'')

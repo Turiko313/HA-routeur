@@ -1,4 +1,4 @@
-# HA Routeur 2.1
+# HA Routeur 2.2
 
 Intégration Home Assistant pour Xiaomi AX3600 sous OpenWrt. Le panneau **AX3600** se crée automatiquement dans la barre latérale des administrateurs à l’adresse `/ha-routeur`. Les fichiers de la carte se trouvent dans le composant. Aucune copie manuelle dans www n’est nécessaire.
 
@@ -14,6 +14,14 @@ Intégration Home Assistant pour Xiaomi AX3600 sous OpenWrt. Le panneau **AX3600
 Saisir l’adresse du routeur, son port SSH, le compte, son mot de passe et l’empreinte SHA256 de la clé hôte, préalablement vérifiée depuis une console de confiance. La clé est vérifiée avant authentification. Aucun service supplémentaire à installer sur le routeur. Le mot de passe est conservé dans la configuration locale de Home Assistant. Protéger les sauvegardes. Employer un compte disposant des seules permissions de lecture nécessaires. Les routeurs configurés exclusivement pour une connexion par clé peuvent utiliser le mode MQTT.
 
 Le script `probe.sh` est envoyé sur l’entrée standard de sh, sans écriture sur le routeur. Il lit le pont br-lan, les interfaces wan et lan1 à lan3, les deux radios phy2-ap0 et phy1-ap0, les voisins, les baux et les redirections WAN IPv4 de fw4. Il utilise notamment jshn, uci, iw, ip, brctl et nft. Le modèle visé est l’AX3600 sous OpenWrt 25.12 avec cette topologie. Les métriques non prises en charge sur d’autres matériels peuvent manquer. Le test de latence vise la passerelle WAN et le contrôle DNS résout openwrt.org. Les débits sont échantillonnés sur deux secondes toutes les 30 secondes.
+
+## Débits par appareil Wi-Fi
+
+Dans le panneau AX3600, chaque ligne indique l’IPv4 connue, la réception ↓ et l’émission ↑ vues depuis l’appareil. Les compteurs de la station Wi-Fi incluent le trafic local et toutes ses adresses. Un client à plusieurs IP partage donc une seule mesure. Le débit réel moyen est calculé par différence des octets transmis et reçus par le point d’accès, en tenant compte du temps écoulé. La vitesse de liaison théorique est indépendante de cette mesure.
+
+En mode direct, la sonde compare deux relevés espacés de deux secondes. En MQTT, mettre également à jour `openwrt/inventory.sh` sur le routeur. Charger le fichier et appeler `router_inventory` au même niveau de shell à chaque tour, après avoir refermé l’objet `wifi` et avant `json_dump`. Conserver le même processus entre deux relevés. Le champ facultatif `wifi.rates` contient une ligne par station avec bande, IP, nom, débit descendant et montant en bit/s. Aucun historique de paquets ni fichier d’état sur le routeur.
+
+Un tiret indique une mesure absente ou ambiguë, par exemple au premier relevé, après une reconnexion, avec un ancien collecteur ou derrière un relais qui ne remonte pas les compteurs individuels. Un débit nul est affiché explicitement.
 
 ## Migration MQTT
 
