@@ -1,0 +1,42 @@
+name: Tests hors ligne
+
+on:
+  push:
+    branches: [main, 'codex/ci-robustesse-auto-*']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Vérifier la syntaxe des modules
+        run: python -IB -m compileall -q custom_components
+      - name: Vérifier l’inventaire, les métriques et le transport SSH simulé
+        run: python -IB -m unittest discover -s tests -v
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - name: Vérifier les modules et l’affichage des débits Wi-Fi
+        run: |
+          for script in www/*.js custom_components/ha_routeur/www/*.js; do
+            node --input-type=module --check < "$script"
+          done
+          node tests/test_wifi_panel.cjs
+      - name: Vérifier la syntaxe et les calculs sur compteurs fictifs
+        run: |
+          sh -n custom_components/ha_routeur/probe.sh
+          sh -n openwrt/inventory.sh
+          sh tests/test_wifi_rates.sh
